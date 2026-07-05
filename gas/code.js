@@ -1,4 +1,9 @@
-const GEMINI_MODEL = 'gemini-2.0-flash';
+const GEMINI_MODELS = [
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.0-flash'
+];
 
 function doGet() {
   return jsonResponse({
@@ -105,7 +110,21 @@ function buildPrompt_(transcript, language, style) {
 }
 
 function callGemini_(apiKey, prompt) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const errors = [];
+
+  for (const model of GEMINI_MODELS) {
+    try {
+      return callGeminiModel_(apiKey, prompt, model);
+    } catch (error) {
+      errors.push(`${model}: ${error.message || String(error)}`);
+    }
+  }
+
+  throw new Error(`Gemini API 錯誤：所有免費優先模型都無法使用。${errors.join(' | ')}`);
+}
+
+function callGeminiModel_(apiKey, prompt, model) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const response = UrlFetchApp.fetch(url, {
     method: 'post',
     contentType: 'application/json',
