@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>會議摘要器</title>
+  <meta name="description" content="貼上會議逐字稿或筆記，自動產生重點、決議、行動項目與待確認事項。">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f4ee;
+      --panel: #fffdf8;
+      --ink: #1f2933;
+      --muted: #607080;
+      --line: #d8dfdc;
+      --accent: #116a6a;
+      --accent-2: #9a5b24;
+      --danger: #a93636;
+      --shadow: 0 18px 50px rgba(31, 41, 51, .12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background:
+        linear-gradient(115deg, rgba(17, 106, 106, .10), transparent 36%),
+        linear-gradient(245deg, rgba(154, 91, 36, .10), transparent 34%),
+        var(--bg);
+      color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      line-height: 1.55;
+    }
+
+    main {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 32px 0;
+    }
+
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 4vw, 4.3rem);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .status {
+      min-width: 190px;
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      background: rgba(255, 253, 248, .74);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: .92rem;
+      text-align: center;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(360px, .85fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .pane {
+      background: rgba(255, 253, 248, .88);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, .48);
+    }
+
+    .segmented {
+      display: inline-grid;
+      grid-auto-flow: column;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--panel);
+    }
+
+    .segmented input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .segmented label {
+      min-width: 86px;
+      padding: 8px 11px;
+      color: var(--muted);
+      text-align: center;
+      cursor: pointer;
+      border-right: 1px solid var(--line);
+      user-select: none;
+      font-size: .92rem;
+    }
+
+    .segmented label:last-child { border-right: 0; }
+
+    .segmented input:checked + label {
+      background: var(--accent);
+      color: white;
+    }
+
+    select,
+    button,
+    textarea {
+      font: inherit;
+    }
+
+    select {
+      height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--ink);
+      padding: 0 10px;
+    }
+
+    button {
+      height: 40px;
+      border: 0;
+      border-radius: 8px;
+      padding: 0 14px;
+      background: var(--accent);
+      color: white;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    button.secondary {
+      background: #e9eeeb;
+      color: var(--ink);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: .55;
+    }
+
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 590px;
+      resize: vertical;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--ink);
+      padding: 18px;
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+
+    .output {
+      min-height: 590px;
+      padding: 18px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .output.empty {
+      color: var(--muted);
+    }
+
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 14px;
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+      font-size: .9rem;
+    }
+
+    .error {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    @media (max-width: 860px) {
+      main { width: min(100% - 20px, 720px); padding: 18px 0; }
+      header { align-items: stretch; flex-direction: column; }
+      .status { text-align: left; }
+      .workspace { grid-template-columns: 1fr; }
+      textarea, .output { min-height: 420px; }
+      .segmented { width: 100%; grid-auto-columns: 1fr; }
+      .segmented label { min-width: 0; }
+      button, select { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>會議摘要器</h1>
+        <p class="subtitle">貼上逐字稿或會議筆記，整理重點、決議、行動項目與待確認事項。</p>
+      </div>
+      <div class="status" id="status">後端尚未連線</div>
+    </header>
+
+    <section class="workspace" aria-label="會議摘要工作區">
+      <div class="pane">
+        <div class="toolbar">
+          <div class="segmented" aria-label="摘要模式">
+            <input id="executive" type="radio" name="style" value="executive" checked>
+            <label for="executive">主管版</label>
+            <input id="detailed" type="radio" name="style" value="detailed">
+            <label for="detailed">詳細版</label>
+            <input id="action" type="radio" name="style" value="action">
+            <label for="action">行動版</label>
+          </div>
+          <select id="language" aria-label="輸出語言">
+            <option>繁體中文</option>
+            <option>English</option>
+            <option>日本語</option>
+          </select>
+          <button id="summarize">產生摘要</button>
+          <button class="secondary" id="clear" type="button">清空</button>
+        </div>
+        <textarea id="transcript" placeholder="貼上會議逐字稿、訪談內容、會議筆記或語音轉文字結果..."></textarea>
+        <div class="meta">
+          <span id="count">0 字</span>
+          <span>Key 保存在 GAS，不會進前端</span>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="toolbar">
+          <button class="secondary" id="copy" type="button">複製摘要</button>
+        </div>
+        <div id="output" class="output empty">摘要會出現在這裡。</div>
+        <div class="meta">
+          <span id="updated">尚未產生</span>
+          <span id="health">等待部署</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const GAS_ENDPOINT = 'PASTE_GAS_WEB_APP_URL_HERE';
+
+    const transcript = document.querySelector('#transcript');
+    const output = document.querySelector('#output');
+    const summarize = document.querySelector('#summarize');
+    const clear = document.querySelector('#clear');
+    const copy = document.querySelector('#copy');
+    const count = document.querySelector('#count');
+    const status = document.querySelector('#status');
+    const updated = document.querySelector('#updated');
+    const health = document.querySelector('#health');
+    const language = document.querySelector('#language');
+
+    function selectedStyle() {
+      return document.querySelector('input[name="style"]:checked').value;
+    }
+
+    function setOutput(text, isError = false) {
+      output.textContent = text;
+      output.classList.toggle('empty', !text || text === '摘要會出現在這裡。');
+      output.classList.toggle('error', isError);
+    }
+
+    function refreshCount() {
+      count.textContent = `${transcript.value.trim().length.toLocaleString()} 字`;
+    }
+
+    async function summarizeMeeting() {
+      const text = transcript.value.trim();
+      if (!text) {
+        setOutput('請先貼上會議內容。', true);
+        return;
+      }
+
+      if (!GAS_ENDPOINT.startsWith('https://')) {
+        setOutput('GAS 後端尚未部署完成。', true);
+        return;
+      }
+
+      summarize.disabled = true;
+      status.textContent = '正在摘要';
+      health.textContent = '處理中';
+      setOutput('正在整理會議內容...');
+
+      try {
+        const response = await fetch(GAS_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            transcript: text,
+            language: language.value,
+            style: selectedStyle()
+          })
+        });
+
+        const data = await response.json();
+
+        if (!data.ok) {
+          throw new Error(data.error || '後端回傳錯誤。');
+        }
+
+        setOutput(data.summary);
+        status.textContent = '摘要完成';
+        health.textContent = '已連線';
+        updated.textContent = new Date().toLocaleString();
+      } catch (error) {
+        setOutput(error.message || String(error), true);
+        status.textContent = '發生錯誤';
+        health.textContent = '請檢查後端';
+      } finally {
+        summarize.disabled = false;
+      }
+    }
+
+    transcript.addEventListener('input', refreshCount);
+    summarize.addEventListener('click', summarizeMeeting);
+    clear.addEventListener('click', () => {
+      transcript.value = '';
+      refreshCount();
+      setOutput('摘要會出現在這裡。');
+      updated.textContent = '尚未產生';
+      status.textContent = GAS_ENDPOINT.startsWith('https://') ? '後端已設定' : '後端尚未連線';
+    });
+    copy.addEventListener('click', async () => {
+      const text = output.textContent.trim();
+      if (!text || output.classList.contains('empty')) return;
+      await navigator.clipboard.writeText(text);
+      health.textContent = '已複製';
+    });
+
+    refreshCount();
+    status.textContent = GAS_ENDPOINT.startsWith('https://') ? '後端已設定' : '後端尚未連線';
+  </script>
+</body>
+</html>

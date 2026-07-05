@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+npm-debug.log*
+
+# Local Google Apps Script auth/config should stay private.
+.clasprc.json
+credentials.json
+token.json
+
+# Optional local notes that may contain endpoints or keys.
+local-notes.md
+secrets.*
