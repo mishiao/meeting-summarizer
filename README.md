@@ -14,3 +14,9 @@ Store it in Apps Script:
 4. Paste your Gemini API key as the value.
 
 The frontend only calls the deployed Apps Script Web App URL.
+
+## Deployments
+
+- Frontend: https://mishiao.github.io/meeting-summarizer/
+- Backend: https://script.google.com/macros/s/AKfycby7ZhxDS2dDAceaWMxq3yemd9kzHlbWA0R6mNGl4v201AvvGNNDyeTxfi2q9D2ZAA7t/exec
+- Apps Script editor: https://script.google.com/d/1vkv6cHb8OfXjuxfeylHJOR5RdYGCMzHIYDidIFLTzG3Sn41M4YEkudu2/edit
