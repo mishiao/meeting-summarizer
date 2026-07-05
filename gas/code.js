@@ -23,9 +23,12 @@ function doPost(event) {
       return jsonResponse({ ok: false, error: '內容太長，請分段摘要。' }, 413);
     }
 
-    const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
+    const apiKey = getGeminiKey_();
     if (!apiKey) {
-      return jsonResponse({ ok: false, error: 'GEMINI_KEY 尚未設定在 Apps Script Script Properties。' }, 500);
+      return jsonResponse({
+        ok: false,
+        error: '找不到 Gemini API key。請到 Apps Script Project Settings > Script Properties 新增 GEMINI_KEY。'
+      }, 500);
     }
 
     const prompt = buildPrompt_(transcript, language, style);
@@ -42,6 +45,18 @@ function doPost(event) {
       error: error && error.message ? error.message : String(error)
     }, 500);
   }
+}
+
+function getGeminiKey_() {
+  const properties = PropertiesService.getScriptProperties();
+  const names = ['GEMINI_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'API_KEY'];
+
+  for (const name of names) {
+    const value = properties.getProperty(name);
+    if (value && value.trim()) return value.trim();
+  }
+
+  return '';
 }
 
 function parsePayload_(event) {
